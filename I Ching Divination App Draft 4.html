@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>I Ching Divination</title>
+  <style>
+    :root{
+      --bg:#0f1115;--card:#171923;--ink:#e6e6ea;--muted:#a7abb7;--accent:#7dd3fc;--accent2:#fca5a5;--line:#e6e6ea;--shadow:rgba(0,0,0,.35);
+      --line-w:148px;--line-h:12px;--gap-h:4px;--space:10px
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial,sans-serif}
+    header{position:sticky;top:0;background:linear-gradient(180deg, rgba(23,25,35,.97), rgba(23,25,35,.85));backdrop-filter:saturate(160%) blur(8px);z-index:10;border-bottom:1px solid #24283a}
+    .wrap{max-width:1000px;margin:0 auto;padding:14px}
+    h1{font-size:1.2rem;margin:.25rem 0 .2rem 0;letter-spacing:.3px}
+    .controls{display:flex;gap:.6rem;margin:10px 0 6px;flex-wrap:wrap;align-items:center}
+    button{appearance:none;border:0;border-radius:14px;padding:10px 14px;font-weight:700;color:#0b1220;background:linear-gradient(180deg,#a7f3d0,#60a5fa);box-shadow:0 6px 16px var(--shadow);cursor:pointer}
+    button.secondary{background:linear-gradient(180deg,#d1d5db,#94a3b8)}
+    button.ghost{background:#0e1422;color:#d1e3ff;border:1px solid #2a3448}
+    button:active{transform:translateY(1px)}
+    button[disabled]{opacity:.6;cursor:not-allowed}
+
+    .grid{display:grid;grid-template-columns:1fr;gap:14px}
+    @media(min-width:740px){.grid{grid-template-columns:repeat(2,1fr)}}
+    .card{background:var(--card);border-radius:18px;box-shadow:0 12px 28px var(--shadow);padding:14px}
+    .card h2{margin:0 0 8px 0;font-size:1rem}
+    .sub{color:var(--muted);font-size:.86rem;margin-top:2px;white-space:pre-line}
+    .explain{margin-top:8px;font-size:.96rem;line-height:1.35}
+
+    /* Hexagram visuals */
+    .hex{display:flex;gap:12px;align-items:center}
+    .lines{display:flex;flex-direction:column-reverse;gap:var(--space);align-items:flex-start;justify-content:center;min-height:calc(var(--line-h)*6 + var(--space)*5)}
+    .line{width:var(--line-w);height:var(--line-h);position:relative;display:flex;align-items:center;justify-content:space-between;opacity:0;transform:scaleX(0);transform-origin:left;animation:draw .35s ease forwards}
+    .yang .seg{height:var(--gap-h);background:var(--line);width:100%;border-radius:2px}
+    .yin .seg{height:var(--gap-h);background:var(--line);width:47%;border-radius:2px}
+    .yin .gap{width:16px;height:var(--gap-h)}
+    .moving{outline:2px dashed var(--accent);outline-offset:2px}
+
+    @keyframes draw{from{opacity:.05;transform:scaleX(.2)}to{opacity:1;transform:scaleX(1)}}
+    @keyframes glow{0%{box-shadow:0 0 0 rgba(125,211,252,0)}60%{box-shadow:0 0 0 8px rgba(125,211,252,.14)}100%{box-shadow:0 0 0 rgba(125,211,252,0)}}
+
+    /* Text reveal animations */
+    @keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+    .appear{animation:fadeUp .35s ease both}
+    .appear-slow{animation:fadeUp .55s ease both}
+
+    .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+    .small{font-size:.82rem}
+    .sep{height:1px;background:#2a2f41;margin:8px 0}
+
+    /* Reading layout */
+    .reading h3{margin:.3rem 0 .2rem 0;font-size:.96rem}
+    .reading ul{margin:.2rem 0 .4rem 1.1rem}
+    .reading li{margin:.15rem 0}
+    .pill{display:inline-block;padding:.2rem .5rem;border:1px solid #2a3448;border-radius:999px;background:#0e1422;color:#cbd5e1;font-size:.78rem}
+
+    /* staged reveal for changed card */
+    #changedCard{opacity:0;transform:translateY(6px);transition:opacity .3s ease, transform .3s ease}
+    #changedCard.show{opacity:1;transform:translateY(0)}
+
+    /* Modals */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:50}
+    .modal.show{display:flex}
+    .overlay{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+    .dialog{position:relative;max-width:720px;width:92vw;background:var(--card);border:1px solid #2a3448;border-radius:16px;box-shadow:0 30px 80px var(--shadow);padding:16px;max-height:80vh;overflow:auto}
+    .dialog h3{margin:.2rem 0 .4rem;font-size:1rem}
+    .dialog p{margin:.4rem 0;color:#cbd5e1;line-height:1.45}
+    .dialog code{background:#0e1422;border:1px solid #2a3448;border-radius:8px;padding:2px 6px}
+    .dialog .close{position:absolute;top:8px;right:8px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>I Ching Divination</h1>
+      <div class="controls">
+        <button id="castBtn" aria-label="Cast hexagrams">🎲 Cast</button>
+        <button id="resetBtn" class="secondary">↺ Reset</button>
+        <button id="helpBtn" class="ghost">❓ Help</button>
+        <button id="trigramsBtn" class="ghost" aria-label="Open trigrams list">☰ Trigrams</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="grid">
+      <article class="card" id="primaryCard">
+        <h2>Primary Hexagram</h2>
+        <div class="hex">
+          <div class="lines" id="primaryLines"></div>
+          <div>
+            <div id="primaryTitle" class="sub"></div>
+            <div id="primaryTris" class="sub"></div>
+            <div id="primaryGist" class="explain"></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="changedCard">
+        <h2>Changed Hexagram</h2>
+        <div class="hex">
+          <div class="lines" id="changedLines"></div>
+          <div>
+            <div id="changedTitle" class="sub"></div>
+            <div id="changedTris" class="sub"></div>
+            <div id="changedGist" class="explain"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="card reading">
+      <div id="reading"></div>
+    </section>
+  </main>
+
+  <!-- Help Modal (rewritten earlier) -->
+  <div class="modal" id="helpModal" aria-hidden="true" role="dialog" aria-labelledby="helpTitle">
+    <div class="overlay" id="overlay"></div>
+    <div class="dialog">
+      <button class="ghost close" id="helpClose">✕</button>
+      <h3 id="helpTitle">I Ching: a 2‑minute tour</h3>
+      <p><strong>What is this?</strong> The <em>I Ching</em> (Book of Changes) is a very old Chinese guide for reflection and decision‑making. You cast a pattern of six lines called a <em>hexagram</em>. That pattern points to short texts about your situation and where it may be heading.</p>
+      <p><strong>How to cast (three‑coin method):</strong> Toss three coins for each line. Heads=3, Tails=2. Add them:
+        <code>6</code> = old yin (broken, <em>changes</em>)
+        <code>7</code> = young yang (solid)
+        <code>8</code> = young yin (broken)
+        <code>9</code> = old yang (solid, <em>changes</em>).
+        Build six lines from <em>bottom</em> (line 1) to <em>top</em> (line 6). This app automates the toss.</p>
+      <p><strong>Two hexagrams:</strong> Your first (primary) hexagram describes the present. Any changing lines (6 or 9) flip to form a second (changed) hexagram that hints at developments.</p>
+      <p><strong>Reading what you see:</strong> The lower three lines form the <em>lower trigram</em> (inner/earlier factors). The upper three lines form the <em>upper trigram</em> (outer/later factors). The short descriptions give a plain‑language gist. Changing lines are listed so you can note where movement occurs.</p>
+      <p><strong>Beginner tips:</strong> Come with a clear, calm question. Read the primary hexagram first. If there are changing lines, glance at the changed hexagram for direction. If nothing changes, sit with the primary message. Let the text spark reflection rather than predict outcomes.</p>
+      <p><strong>Glossary:</strong> <em>Yin</em> (broken) is receptive; <em>Yang</em> (solid) is active. A <em>trigram</em> is three lines; two trigrams make a hexagram. <em>Moving</em> lines (6/9) indicate change.</p>
+      <p><strong>Good to know:</strong> Your casts are local to your device; nothing is uploaded. You can recast or reset any time.</p>
+    </div>
+  </div>
+
+  <!-- Trigrams Modal -->
+  <div class="modal" id="trigramModal" aria-hidden="true" role="dialog" aria-labelledby="trigramTitle">
+    <div class="overlay" id="overlayTri"></div>
+    <div class="dialog">
+      <button class="ghost close" id="trigramClose">✕</button>
+      <h3 id="trigramTitle">Trigrams (Bagua)</h3>
+      <div id="trigramModalList" class="cols"></div>
+    </div>
+  </div>
+
+<script>
+'use strict';
+let cancelled = false;
+/* ————————————————
+   Data: trigrams, hexagrams, and brief descriptions (King Wen order)
+   Lines are encoded bottom→top with 1=yang, 0=yin.
+——————————————— */
+const TRIGRAMS = {
+  "☰": { key:"☰", bits:[1,1,1], en:"Heaven", zh:"乾", pin:"Qián", gist:"creative, forceful" },
+  "☱": { key:"☱", bits:[1,1,0], en:"Lake", zh:"兌", pin:"Duì", gist:"joy, openness" },
+  "☲": { key:"☲", bits:[1,0,1], en:"Fire", zh:"離", pin:"Lí", gist:"clarity, dependence" },
+  "☳": { key:"☳", bits:[1,0,0], en:"Thunder", zh:"震", pin:"Zhèn", gist:"arousal, initiative" },
+  "☴": { key:"☴", bits:[0,1,1], en:"Wind", zh:"巽", pin:"Xùn", gist:"penetrating, gentle" },
+  "☵": { key:"☵", bits:[0,1,0], en:"Water", zh:"坎", pin:"Kǎn", gist:"danger, flow" },
+  "☶": { key:"☶", bits:[0,0,1], en:"Mountain", zh:"艮", pin:"Gèn", gist:"stillness, boundary" },
+  "☷": { key:"☷", bits:[0,0,0], en:"Earth", zh:"坤", pin:"Kūn", gist:"receptive, nurturing" }
+};
+
+const HEX = [
+  // n, en, zh, pin, up, lo, gist
+  [1,  "The Creative",               "乾", "Qián", "☰","☰", "Creative force; act decisively."],
+  [2,  "The Receptive",              "坤", "Kūn",   "☷","☷", "Receptive support; yield and nurture."],
+  [3,  "Difficulty at the Beginning","屯", "Zhūn",  "☵","☳", "Beginnings are tough; persevere."],
+  [4,  "Youthful Folly",             "蒙", "Méng",  "☶","☵", "Ignorance; seek guidance and learn."],
+  [5,  "Waiting (Nourishment)",      "需", "Xū",    "☵","☰", "Wait with trust; prepare."],
+  [6,  "Conflict",                   "訟", "Sòng",  "☰","☵", "Dispute; clarify and set terms."],
+  [7,  "The Army",                   "師", "Shī",   "☷","☵", "Discipline and leadership."],
+  [8,  "Holding Together",           "比", "Bǐ",    "☵","☷", "Union; commit to allies."],
+  [9,  "Small Taming",               "小畜","Xiǎo Xù","☴","☰", "Small gains through restraint."],
+  [10, "Treading (Conduct)",         "履", "Lǚ",    "☰","☱", "Walk carefully; correct conduct."],
+  [11, "Peace",                      "泰", "Tài",   "☷","☰", "Harmony; growth through balance."],
+  [12, "Standstill",                 "否", "Pǐ",    "☰","☷", "Stagnation; hold integrity."],
+  [13, "Fellowship",                 "同人","Tóng Rén","☰","☲", "Community with shared goals."],
+  [14, "Great Possession",           "大有","Dà Yǒu","☲","☰", "Abundance; steward wisely."],
+  [15, "Modesty",                    "謙", "Qiān",  "☷","☶", "Humility brings advantage."],
+  [16, "Enthusiasm",                 "豫", "Yù",    "☳","☷", "Enthusiasm; rally energy."],
+  [17, "Following",                  "隨", "Suí",   "☱","☳", "Following; adapt to momentum."],
+  [18, "Work on What Has Been Spoiled","蠱","Gǔ", "☶","☴", "Repair corruption; make amends."],
+  [19, "Approach",                   "臨", "Lín",   "☷","☱", "Approach; take initiative with care."],
+  [20, "Contemplation",              "觀", "Guān",  "☴","☷", "Contemplation; step back to see."],
+  [21, "Biting Through",             "噬嗑","Shì Ké","☲","☳", "Bite through obstacles; decide."],
+  [22, "Grace",                      "賁", "Bì",    "☶","☲", "Adorn with substance; refine."],
+  [23, "Splitting Apart",            "剝", "Bō",    "☶","☷", "Stripping away; reduce excess."],
+  [24, "Return",                     "復", "Fù",    "☷","☳", "Return; cycles renew."],
+  [25, "Innocence",                  "無妄","Wú Wàng","☰","☳", "Innocence; act without guile."],
+  [26, "Great Taming",               "大畜","Dà Xù","☶","☰", "Great restraint; hold power in check."],
+  [27, "Nourishment",                "頤", "Yí",    "☶","☳", "Care for words and diet."],
+  [28, "Great Exceeding",            "大過","Dà Guò","☱","☴", "Excess load; bear carefully."],
+  [29, "The Abysmal (Water)",        "坎", "Kǎn",   "☵","☵", "Face danger with sincerity."],
+  [30, "The Clinging (Fire)",        "離", "Lí",    "☲","☲", "Clarity; attach to what is true."],
+  [31, "Influence (Wooing)",         "咸", "Xián",  "☱","☶", "Influence; gentle attraction."],
+  [32, "Duration",                   "恆", "Héng",  "☳","☴", "Constancy; endure."],
+  [33, "Retreat",                    "遯", "Dùn",   "☰","☶", "Retreat to advance."],
+  [34, "Great Power",                "大壯","Dà Zhuàng","☳","☰", "Great power; channel it."],
+  [35, "Progress",                   "晉", "Jìn",   "☲","☷", "Advancement; dawn progress."],
+  [36, "Darkening of the Light",     "明夷","Míng Yí","☷","☲", "Darkening; protect your light."],
+  [37, "The Family",                 "家人","Jiā Rén","☴","☲", "Family roles and warmth."],
+  [38, "Opposition",                 "睽", "Kuí",   "☲","☱", "Opposition; respect differences."],
+  [39, "Obstruction",                "蹇", "Jiǎn",  "☵","☶", "Obstruction; take the side path."],
+  [40, "Deliverance",                "解", "Xiè",   "☳","☵", "Release; untie knots."],
+  [41, "Decrease",                   "損", "Sǔn",   "☶","☱", "Decrease; simplify to strengthen."],
+  [42, "Increase",                   "益", "Yì",    "☴","☳", "Increase; generous action."],
+  [43, "Breakthrough",               "夬", "Guài",  "☱","☰", "Breakthrough; declare truth."],
+  [44, "Coming to Meet",             "姤", "Gòu",   "☰","☴", "Sudden encounter; stay discerning."],
+  [45, "Gathering Together",         "萃", "Cuì",   "☱","☷", "Gather; assemble and commit."],
+  [46, "Pushing Upward",             "升", "Shēng", "☷","☴", "Ascending; steady steps up."],
+  [47, "Oppression (Exhaustion)",    "困", "Kùn",   "☱","☵", "Constraint; conserve energy."],
+  [48, "The Well",                   "井", "Jǐng",  "☵","☴", "The well; return to sources."],
+  [49, "Revolution (Molting)",       "革", "Gé",    "☱","☲", "Revolution; change skins."],
+  [50, "The Cauldron",               "鼎", "Dǐng",  "☲","☴", "The cauldron; cultivate culture."],
+  [51, "Arousing (Shock)",           "震", "Zhèn",  "☳","☳", "Shock; wake‑up call."],
+  [52, "Keeping Still (Mountain)",   "艮", "Gèn",   "☶","☶", "Stillness; stop and center."],
+  [53, "Development (Gradual)",      "漸", "Jiàn",  "☴","☶", "Gradual development; slow growth."],
+  [54, "Marrying Maiden",            "歸妹","Guī Mèi","☳","☱", "Mismatch; accept constraints."],
+  [55, "Abundance",                   "豐", "Fēng",  "☳","☲", "Abundance; peak moment."],
+  [56, "The Wanderer",               "旅", "Lǚ",    "☲","☶", "Travel; be a good guest."],
+  [57, "The Gentle (Wind)",          "巽", "Xùn",   "☴","☴", "Penetrating; subtle influence."],
+  [58, "The Joyous (Lake)",          "兌", "Duì",   "☱","☱", "Joy; open exchange."],
+  [59, "Dispersion",                 "渙", "Huàn",  "☴","☵", "Dispersion; dissolve blocks."],
+  [60, "Limitation",                 "節", "Jié",   "☵","☱", "Measure; set boundaries."],
+  [61, "Inner Truth",                "中孚","Zhōng Fú","☴","☱", "Inner truth; trust and sincerity."],
+  [62, "Small Exceeding",            "小過","Xiǎo Guò","☳","☶", "Small excess; stay modest."],
+  [63, "After Completion",           "既濟","Jì Jì","☵","☲", "Already across; maintain order."],
+  [64, "Before Completion",          "未濟","Wèi Jì","☲","☵", "Not yet across; prepare."],
+];
+
+// User-provided concise descriptions per hexagram (1..64)
+const HEX_DESC = [
+  "Harness your creative energy; start something meaningful.",
+  "Stay receptive and supportive; let others take the lead.",
+  "Persevere through initial difficulties; clarity will follow.",
+  "Seek guidance before acting; remain open to learning.",
+  "Wait patiently; prepare yourself for the right opportunity.",
+  "Resolve disputes with fairness and honesty.",
+  "Organize resources and lead with discipline.",
+  "Form alliances; unity will bring strength.",
+  "Use gentle restraint to achieve small but steady gains.",
+  "Walk carefully and be mindful of your impact.",
+  "Balance opposites; harmony leads to prosperity.",
+  "Preserve integrity during stagnation; avoid forcing change.",
+  "Find common ground and work with others.",
+  "Manage abundance wisely; be generous.",
+  "Practice humility; it opens the way forward.",
+  "Channel enthusiasm toward a clear purpose.",
+  "Follow what is timely; align with the flow.",
+  "Repair what is broken at its root.",
+  "Approach with sincerity and care.",
+  "Step back to observe; influence through example.",
+  "Cut through obstacles decisively.",
+  "Polish your presentation; beauty supports substance.",
+  "Let go of what no longer serves you.",
+  "Return to your core values; begin anew.",
+  "Act with sincerity; avoid hidden motives.",
+  "Hold strength in reserve; act when necessary.",
+  "Nourish yourself and others with care.",
+  "Bear heavy responsibility with balance.",
+  "Navigate danger calmly and steadily.",
+  "Seek clarity; let your light shine.",
+  "Influence through sincerity and attraction.",
+  "Commit to what endures; stay consistent.",
+  "Retreat strategically to preserve your position.",
+  "Use power wisely; avoid overreach.",
+  "Advance steadily with support.",
+  "Protect your light in times of adversity.",
+  "Tend to family and household matters.",
+  "Accept differences; avoid unnecessary conflict.",
+  "Seek help when blocked; choose alternative paths.",
+  "Release tension; resolve issues directly.",
+  "Reduce excess; focus on essentials.",
+  "Increase resources through generosity.",
+  "Speak your truth; act decisively.",
+  "Be cautious when meeting influential people.",
+  "Gather allies; unify your purpose.",
+  "Progress step by step; persistence pays.",
+  "Conserve energy under pressure.",
+  "Tap into shared resources and wisdom.",
+  "Embrace necessary change.",
+  "Preserve culture and values; nourish potential.",
+  "Stay composed amid shock.",
+  "Be still; set clear boundaries.",
+  "Grow steadily and naturally.",
+  "Know your role; proceed with caution.",
+  "Make the most of abundance now.",
+  "Travel lightly and respectfully.",
+  "Influence subtly over time.",
+  "Find joy through harmonious exchange.",
+  "Disperse stagnation; reconnect.",
+  "Respect limits; define boundaries.",
+  "Foster trust through sincerity.",
+  "Avoid excess; keep things proportionate.",
+  "Maintain order; follow through to completion.",
+  "Exercise patience on the brink of change."
+];
+
+// Build fast lookup by 6-bit signature (bottom→top)
+const trigKeyToBits = Object.fromEntries(Object.values(TRIGRAMS).map(t=>[t.key, t.bits]));
+const hexBySig = {}; // key like "101011" (bottom→top)
+const hexByNumber = {};
+for(const [n,en,zh,pin,up,lo,gist] of HEX){
+  const bits = [...trigKeyToBits[lo], ...trigKeyToBits[up]]; // bottom 3 = lower trigram
+  const sig = bits.join("");
+  hexBySig[sig] = {n,en,zh,pin,up,lo,gist,bits};
+  hexByNumber[n] = hexBySig[sig];
+}
+
+function coinsToLine(){
+  const toss = () => (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 3 : 2);
+  const a = toss(), b = toss(), c = toss();
+  const sum = a + b + c;
+  const yang = (sum === 7 || sum === 9) ? 1 : 0;
+  return { sum, yang, moving: (sum === 6 || sum === 9) };
+}
+
+function castHexagram(){
+  const lines=[]; // six items, bottom→top
+  for(let i=0;i<6;i++) lines.push(coinsToLine());
+  return lines;
+}
+
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+function bitsFromLines(lines){ return lines.map(l=>l.yang); }
+function flipBit(b){ return b?0:1; }
+function sigFromBits(bits){ return bits.join(""); }
+function toHexInfo(bits){
+  const sig = sigFromBits(bits);
+  return hexBySig[sig] || null;
+}
+
+// --- tiny helper to animate text updates (returns a promise so we can chain)
+function setTextWithAnim(el, text, slow=false){
+  return new Promise(res=>{
+    el.classList.remove('appear','appear-slow');
+    void el.offsetWidth;
+    el.textContent = text;
+    el.classList.add(slow? 'appear-slow':'appear');
+    setTimeout(res, slow? 550: 360);
+  });
+}
+function setHTMLWithAnim(el, html, slow=false){
+  return new Promise(res=>{
+    el.classList.remove('appear','appear-slow');
+    void el.offsetWidth;
+    el.innerHTML = html;
+    el.classList.add(slow? 'appear-slow':'appear');
+    setTimeout(res, slow? 550: 360);
+  });
+}
+
+function buildLineEl(line){
+  const div=document.createElement('div');
+  div.className='line '+(line.yang? 'yang':'yin')+(line.moving? ' moving':'');
+  const left=document.createElement('div'); left.className='seg';
+  const mid=document.createElement('div'); mid.className='gap';
+  const right=document.createElement('div'); right.className='seg';
+  if(line.yang){
+    left.style.width='100%'; right.remove(); mid.remove();
+  }
+  div.appendChild(left);
+  if(!line.yang){ div.appendChild(mid); }
+  if(!line.yang){ div.appendChild(right); }
+  return div;
+}
+
+async function renderLinesAnimated(container, lines, dur=700, step=220){
+  container.innerHTML='';
+  for(let i=0;i<6;i++){
+    const el = buildLineEl(lines[i]);
+    el.style.animationDelay = (i*step)+'ms';
+    el.style.animationDuration = dur+'ms';
+    container.appendChild(el);
+  }
+  const total = (5*step) + dur + 60; // ms
+  await sleep(total);
+}
+
+function renderLinesStatic(container, bits){
+  container.innerHTML='';
+  bits.forEach(b=>{
+    const el = buildLineEl({yang:b, moving:false});
+    el.style.animationDelay='0ms';
+    container.appendChild(el);
+  });
+}
+
+async function renderHexSequential(cardId, info){
+  const t = (id)=>document.getElementById(id);
+  if(!info){
+    await setTextWithAnim(t(cardId+"Title"), '—');
+    await setTextWithAnim(t(cardId+"Tris"), '');
+    await setTextWithAnim(t(cardId+"Gist"), '');
+    return;
+  }
+  await setTextWithAnim(t(cardId+"Title"), `#${info.n} ${info.en} — ${info.zh} (${info.pin})`);
+  const up=TRIGRAMS[info.up], lo=TRIGRAMS[info.lo];
+  await setHTMLWithAnim(t(cardId+"Tris"), `Upper: <span class="tri">${up.key}</span> ${up.en} ${up.zh} (${up.pin})\nLower: <span class="tri">${lo.key}</span> ${lo.en} ${lo.zh} (${lo.pin})`);
+  await setTextWithAnim(t(cardId+"Gist"), info.gist, true);
+}
+
+function movingLineLabel(sum){
+  if(sum===6) return 'yin → yang (6)';
+  if(sum===9) return 'yang → yin (9)';
+  return '';
+}
+
+function readingFragments(primary, changed, lines){
+  const movingIdx = lines.map((l,i)=> l.moving? i+1 : null).filter(x=>x);
+  const pDesc = HEX_DESC[primary.n-1] || '';
+  const cDesc = HEX_DESC[changed.n-1] || '';
+  const frags = [];
+  frags.push(`<h3 class="appear">Situation</h3>`);
+  frags.push(`<div class="appear"><span class="pill">#${primary.n} ${primary.en}</span></div>`);
+  frags.push(`<div class="explain appear">${pDesc}</div>`);
+  if(movingIdx.length){
+    frags.push(`<h3 class="appear">Changing Lines</h3>`);
+    frags.push(`<ul class="appear">${lines.map((l,i)=> l.moving? `<li>Line ${i+1}: ${movingLineLabel(l.sum)}</li>`: '').join('')}</ul>`);
+    frags.push(`<h3 class="appear">Evolving Toward</h3>`);
+    frags.push(`<div class="appear"><span class="pill">#${changed.n} ${changed.en}</span></div>`);
+    frags.push(`<div class="explain appear">${cDesc}</div>`);
+  } else {
+    frags.push(`<h3 class="appear">Evolving Toward</h3>`);
+    frags.push(`<div class="appear">No moving lines — reading stays with the primary hexagram.</div>`);
+  }
+  return frags;
+}
+
+async function revealSequentially(container, fragments, gap=260){
+  container.innerHTML='';
+  for(const html of fragments){
+if (cancelled) return;
+    const wrapper=document.createElement('div');
+    wrapper.innerHTML=html;
+    // strip appear class until we insert then force reflow
+    wrapper.firstElementChild && wrapper.firstElementChild.classList && wrapper.firstElementChild.classList.remove('appear');
+    container.appendChild(wrapper);
+    const el = wrapper.firstElementChild || wrapper;
+    // force reflow and add class to trigger animation
+    void el.offsetWidth;
+    el.classList && el.classList.add('appear');
+    await sleep(gap);
+  }
+}
+
+async function castAndRender(){
+  const castBtn = document.getElementById('castBtn');
+  const changedCard = document.getElementById('changedCard');
+  cancelled = false;                    // add this
+  castBtn.disabled = true; 
+  castBtn.textContent = '⏳ Casting…';
+  changedCard.classList.remove('show');
+
+  // 1) draw primary
+  const lines = castHexagram();
+  const primaryBits = bitsFromLines(lines);
+  const primary = toHexInfo(primaryBits);
+  await renderLinesAnimated(document.getElementById('primaryLines'), lines, 750, 260);
+  if (cancelled) return;                // add this
+
+  // 2) primary text
+  await renderHexSequential('primary', primary);
+  if (cancelled) return;                // add this
+
+  // 3) changed hexagram
+  const changedBits = primaryBits.map((b,i)=> lines[i].moving ? flipBit(b): b);
+  const changed = toHexInfo(changedBits);
+  const changedLines = changedBits.map(b=>({yang:b, moving:false}));
+  document.getElementById('changedLines').innerHTML='';
+  document.getElementById('changedCard').classList.add('show');
+  await renderLinesAnimated(document.getElementById('changedLines'), changedLines, 900, 300);
+  if (cancelled) return;                // add this
+
+  // 4) changed text
+  await renderHexSequential('changed', changed);
+  if (cancelled) return;                // add this
+
+  // 5) reading
+  const readingEl = document.getElementById('reading');
+  await revealSequentially(readingEl, readingFragments(primary, changed, lines), 280);
+  if (cancelled) return;                // add this
+
+  // 6) enable again
+  castBtn.disabled=false; 
+  castBtn.textContent='🎲 Cast';
+  castBtn.style.animation='glow 1.2s ease'; 
+  setTimeout(()=>castBtn.style.animation='',1300);
+}
+
+function clearUI(){
+  const ids=['primaryLines','changedLines','reading'];
+  ids.forEach(id=> document.getElementById(id).innerHTML='');
+  ['primary','changed'].forEach(prefix=>{
+    document.getElementById(prefix+'Title').textContent='—';
+    document.getElementById(prefix+'Tris').textContent='';
+    document.getElementById(prefix+'Gist').textContent='';
+  });
+  document.getElementById('changedCard').classList.remove('show');
+}
+
+// Populate trigram modal content in requested order:
+// Heaven, Lake, Thunder, Fire, Mountain, Water, Wind, Earth
+(function(){
+  const order = ["☰","☱","☳","☲","☶","☵","☴","☷"]; 
+  const box=document.getElementById('trigramModalList');
+  order.forEach((key,i)=>{
+    const t=TRIGRAMS[key];
+    const div=document.createElement('div');
+    div.className='card';
+    // stagger their entrance when opening via CSS class toggled later
+    div.innerHTML = `<div class=\"sub\"><span class=\"tri\">${t.key}</span> <strong>${t.en}</strong> — ${t.zh} (${t.pin})</div><div class=\"small\">${t.gist}</div>`;
+    div.style.opacity=0; div.style.transform='translateY(4px)';
+    box.appendChild(div);
+    setTimeout(()=>{div.style.transition='opacity .35s ease, transform .35s ease'; div.style.opacity=1; div.style.transform='translateY(0)';}, 60*i);
+  });
+})();
+
+// Wire up UI
+const castBtn=document.getElementById('castBtn');
+const resetBtn=document.getElementById('resetBtn');
+const helpBtn=document.getElementById('helpBtn');
+const helpModal=document.getElementById('helpModal');
+const helpClose=document.getElementById('helpClose');
+const overlay=document.getElementById('overlay');
+const trigramsBtn=document.getElementById('trigramsBtn');
+const trigramModal=document.getElementById('trigramModal');
+const trigramClose=document.getElementById('trigramClose');
+const overlayTri=document.getElementById('overlayTri');
+
+castBtn.addEventListener('click',()=>{ castAndRender(); });
+resetBtn.addEventListener('click', () => {
+  cancelled = true;
+  clearUI();
+  // make sure Cast becomes clickable again if reset mid-cast
+  const castBtn = document.getElementById('castBtn');
+  castBtn.disabled = false;
+  castBtn.textContent = '🎲 Cast';
+});
+helpBtn.addEventListener('click',()=>{ helpModal.classList.add('show'); helpModal.setAttribute('aria-hidden','false'); });
+[helpClose, overlay].forEach(el=> el.addEventListener('click',()=>{ helpModal.classList.remove('show'); helpModal.setAttribute('aria-hidden','true'); }));
+trigramsBtn.addEventListener('click',()=>{ trigramModal.classList.add('show'); trigramModal.setAttribute('aria-hidden','false'); });
+[trigramClose, overlayTri].forEach(el=> el.addEventListener('click',()=>{ trigramModal.classList.remove('show'); trigramModal.setAttribute('aria-hidden','true'); }));
+
+// ------------------------------
+// Minimal self-tests (run once). Open console to see results.
+(function runTests(){
+  const results=[];
+  const assert=(name, cond)=>{ results.push({name, pass:!!cond}); if(!cond) console.error('[FAIL]', name); };
+  assert('8 trigrams', Object.keys(TRIGRAMS).length===8);
+  assert('64 hexagrams', HEX.length===64);
+  const bits111111 = [1,1,1,1,1,1];
+  const bits000000 = [0,0,0,0,0,0];
+  assert('Hex #1 lookup', (function(){ const h=toHexInfo(bits111111); return h && h.n===1; })());
+  assert('Hex #2 lookup', (function(){ const h=toHexInfo(bits000000); return h && h.n===2; })());
+  const sample = castHexagram();
+  assert('castHexagram returns 6 lines', Array.isArray(sample) && sample.length===6);
+  assert('line sums in 6..9', sample.every(l=> l.sum>=6 && l.sum<=9));
+  assert('moving flag matches sum', sample.every(l=> l.moving === (l.sum===6 || l.sum===9)));
+  const passed = results.filter(r=>r.pass).length;
+  console.log(`I Ching app tests: ${passed}/${results.length} passed`, results);
+})();
+
+</script>
+</body>
+</html>
